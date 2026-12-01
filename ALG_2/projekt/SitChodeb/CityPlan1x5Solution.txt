@@ -1,0 +1,6 @@
+(0,1)	(0,2)	42
+(0,3)	(0,4)	64
+(0,0)	(0,1)	81
+(0,2)	(0,3)	89
+Number of walls broken through: 4
+Overall complexity of the construction project: 276
