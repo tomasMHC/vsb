@@ -18,6 +18,15 @@ struct Edge
     int cost;
 };
 
+struct MSTEdge
+{
+    int parent;
+    int vertex;
+    int cost;
+};
+
+vector<MSTEdge> mst;
+
 /**
  * @brief Načítanie hrán z textového súboru, kde každá řádka obsahuje dvě čísla reprezentující hranu mezi dvěma vrcholy.
  * @param filename 
@@ -36,18 +45,10 @@ std::vector<Edge> read_lines(const std::string& filename, int &rows, int &cols, 
     int r1, c1, r2, c2, cost;
     string line;
 
-    while (getline(file, line))
-    {
-        sscanf(
-            line.c_str(),
-            "(%d,%d) (%d,%d) %d",
-            &r1, &c1,
-            &r2, &c2,
-            &cost);
-
+    while (getline(file, line)) {
+        sscanf(line.c_str(), "(%d,%d) (%d,%d) %d", &r1, &c1, &r2, &c2, &cost);
         edges.push_back({{r1,c1},{r2,c2},cost});
     }
-
     return edges;
 }
 
@@ -56,52 +57,57 @@ void print_edges(const std::vector<Edge>& edges) {
         std::cout <<"(" << edge.u.first << "," << edge.u.second << ") " << "(" << edge.v.first << "," << edge.v.second << ") " << edge.cost << "\n";
     }
 }
+string vertexToString(int v, int rows, int cols) {
+    int r = v / cols;
+    int c = v % cols;
+    return "(" + to_string(r) + "," + to_string(c) + ")";
+}
 
-// Returns total weight of the Minimum Spanning Tree
-void primMST(std::vector<vector<pair<int, int>>> &adj, int northCol, int southCol) {
-    int V = adj.size();
-    vector<int> path(V, -1); // Stores constructed MST
-    // Min-heap storing {weight, vertex}
-    priority_queue<pair<int, int>, vector<pair<int, int>>,
-                   greater<pair<int, int>>> pq;
+/**
+ * @brief Funkcia primMST implementuje Primov algoritmus na výpočet minimálneho kostrového stromu (MST) pre daný graf reprezentovaný zoznamom susedov. Algoritmus začína od severného vrcholu a postupne pridáva najlacnejšie hrany, ktoré spájajú navštívené vrcholy s nenavštívenými vrcholmi, až kým nie sú všetky vrcholy zahrnuté v MST. Funkcia vracia zoznam hrán, ktoré tvoria minimálny kostrový strom, a zároveň vypisuje počet prekonaných stien a celkovú cenu.
+ * @param adj Zoznam susedov reprezentujúci graf, kde každý vrchol má zoznam párov (susedný vrchol, cena hrany).
+ * @param rows Počet riadkov v mriežke grafu.
+ * @param cols Počet stĺpcov v mriežke grafu.
+ * @param northCol Index severného vrcholu, od ktorého sa začína výpočet MST.
+ * @param southCol Index južného vrcholu, ktorý je cieľom výpočtu MST.
+ * @return vector<MSTEdge> Zoznam hrán, ktoré tvoria minimálny kostrový strom, kde každá hrana obsahuje rodičovský vrchol, cieľový vrchol a cenu hrany.
+ */
+vector<MSTEdge> primMST(const vector<vector<pair<int,int>>>& adj, int rows, int cols, int northCol, int southCol) {
+    int V = adj.size(); // number of vertices
 
-    // Marks vertices already taken in MST
     vector<bool> visited(V, false);
-
-    int res = 0;
-    int walls_broken = 0;
-    // Start from weight 0
-    int start_vertex = northCol; // Starting from the north column
-    pq.push({0, start_vertex});
-    std::vector<Edge> mst_edges; // To store the edges in the MST
-
+    vector<int> parent(V, -1);
+    vector<int> key(V, INT_MAX);
+    priority_queue<pair<int,int>, vector<pair<int,int>>, greater<pair<int,int>>> pq;
+    int startVertex = northCol; // start from the north 
+    pq.push({0, startVertex}); // start from vertex 0
+    key[startVertex] = 0;
     while (!pq.empty()) {
-
-        auto p = pq.top();
+        auto [cost, u] = pq.top();
         pq.pop();
-
-        int wt = p.first;
-        int u = p.second;
-
         if (visited[u])
             continue;
-
-        res += wt;
         visited[u] = true;
-        walls_broken++;
-        mst_edges.push_back({{path[u] / (adj.size() - 2), path[u] % (adj.size() - 2)}, {u / (adj.size() - 2), u % (adj.size() - 2)}, wt});
-        // Push adjacent edges
-        for (auto &v : adj[u]) {
-
-            if (!visited[v.first]) {
-                pq.push({v.second, v.first});
+        for (auto [v, edgeCost] : adj[u]) {
+            if (!visited[v] && edgeCost < key[v]) {
+                key[v] = edgeCost;
+                parent[v] = u;
+                pq.push({edgeCost, v});
             }
         }
     }
-    cout << "Number of walls to break: " << walls_broken << endl;
-    cout << "Overall complexity of the construction project: " << res << endl;
-    cout << "Edges in the Minimum Spanning Tree:" << endl;
-    print_edges(mst_edges);
+
+    int totalCost = 0;
+    vector<MSTEdge> mstEdges;
+    for (int v = 0; v < V; v++) {
+        if (parent[v] == -1)
+            continue;
+        totalCost += key[v];
+        mstEdges.push_back({parent[v], v, key[v]});
+    }
+    cout << "\nNumber of walls broken through: " << mstEdges.size() << endl;
+    cout << "Total cost: " << totalCost << endl;
+    return mstEdges;
 }
 
 /**
@@ -113,16 +119,9 @@ void primMST(std::vector<vector<pair<int, int>>> &adj, int northCol, int southCo
  * @param edges 
  * @return std::vector<std::vector<int>> 
  */
-vector<vector<pair<int,int>>> make_adj_list(
-    const vector<Edge>& edges,
-    int rows,
-    int cols,
-    int northCol,
-    int southCol)
+vector<vector<pair<int,int>>> make_adj_list(const vector<Edge>& edges, int rows, int cols)
 {
-    int NORTH = rows * cols;
-    int SOUTH = rows * cols + 1;
-    vector<vector<pair<int,int>>> adj(rows * cols+2); // +2 for NORTH and SOUTH
+    vector<vector<pair<int,int>>> adj(rows * cols); 
 
     for (const auto& e : edges)
     {
@@ -132,13 +131,6 @@ vector<vector<pair<int,int>>> make_adj_list(
         adj[u].push_back({v, e.cost});
         adj[v].push_back({u, e.cost});
     }
-    int south_cell = (rows - 1) * cols + southCol;
-    int north_cell = 0 * cols + northCol;
-    adj[NORTH].push_back({north_cell, 0});
-    adj[north_cell].push_back({NORTH, 0});
-    adj[SOUTH].push_back({south_cell, 0});
-    adj[south_cell].push_back({SOUTH, 0});
-
     return adj;
 }
 
@@ -151,6 +143,53 @@ void print_adj_list(const vector<vector<pair<int,int>>>& adj) {
         }
         cout << "\n";
     }
+}
+
+void print_mst_edges(const vector<MSTEdge>& mstEdges, int rows, int cols) {
+    vector<MSTEdge> sortedMstEdges = mstEdges;
+    sort(sortedMstEdges.begin(), sortedMstEdges.end(), [](const MSTEdge& a, const MSTEdge& b) {
+        return a.cost < b.cost;});
+    cout << "\n===== MST Edges =====\n";
+    for (const auto& edge : sortedMstEdges) {
+        cout << vertexToString(edge.parent, rows, cols) << "  " << vertexToString(edge.vertex, rows, cols) << "  " << edge.cost << "\n";
+    }
+}
+
+void make_svg(const vector<vector<pair<int,int>>>& adj, const vector<MSTEdge>& mstEdges, int rows, int cols, int N, int S,const string& filename) {
+    ofstream svgFile(filename);
+    if (!svgFile.is_open()) {
+        cerr << "Nepodarilo sa otvorit subor " << filename << " na zapis.\n";
+        return;
+    }
+
+    svgFile << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" << cols * 50 << "\" height=\"" << rows * 50 << "\">\n";
+    svgFile << "<rect width=\"100%\" height=\"100%\" fill=\"white\"/>\n";       
+
+    // Draw edges
+    for (const auto& edge : mstEdges) {
+        int x1 = (edge.parent % cols) * 50 + 25;
+        int y1 = (edge.parent / cols) * 50 + 25;
+        int x2 = (edge.vertex % cols) * 50 + 25;
+        int y2 = (edge.vertex / cols) * 50 + 25;
+        svgFile << "<line x1=\"" << x1 << "\" y1=\"" << y1 << "\" x2=\"" << x2 << "\" y2=\"" << y2 
+                << "\" stroke=\"black\" stroke-width=\"2\" />\n";
+    }
+
+    // Draw vertices
+    for (int i = 0; i < rows * cols; ++i) {
+        int x = (i % cols) * 50 + 25;
+        int y = (i / cols) * 50 + 25;
+        svgFile << "<circle cx=\"" << x << "\" cy=\"" << y 
+                << "\" r=\"10\" fill=\"grey\" />\n";
+    }
+    svgFile << "<circle cx=\"" << (N % cols) * 50 + 25 << "\" cy=\"" << 25 
+            << "\" r=\"10\" fill=\"blue\" />\n";
+
+    svgFile << "<circle cx=\"" << (S % cols) * 50 + 25 << "\" cy=\"" << ((rows-1) * 50 + 25) 
+            << "\" r=\"10\" fill=\"red\" />\n";
+   
+    svgFile << "</svg>\n";
+    svgFile.close();
 }
 
 /**
@@ -180,9 +219,11 @@ int main(int argc, char *argv[]) {
     cout << "Juzna stola: " << southCol << endl;
 
     // print_edges(edges);
-    auto adj = make_adj_list(edges, n, m, northCol, southCol); // vytvorenie zoznamu susedov
+    auto adj = make_adj_list(edges, n, m); // vytvorenie zoznamu susedov
     // primMST(adj); // výpočet minimálneho kostrového stromu
     print_adj_list(adj); // výpis zoznamu susedov
-    primMST(adj, northCol, southCol);
+    auto mstEdges = primMST(adj, n, m, northCol, southCol); // výpočet minimálneho kostrového stromu
+    print_mst_edges(mstEdges, n, m); // výpis hrán minimálneho kostrového stromu
+    make_svg(adj, mstEdges, n, m, northCol, southCol, "mst.svg"); // vytvorenie SVG obrazu
     return 0;
 }

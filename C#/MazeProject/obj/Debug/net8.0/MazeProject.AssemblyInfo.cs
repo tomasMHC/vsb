@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("MazeProject")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3aa1936fb49c1263a65dd3d103b4bf66d313f06f")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5b9d435f80cfc109e2b39925dfa8282d71b70b0e")]
 [assembly: System.Reflection.AssemblyProductAttribute("MazeProject")]
 [assembly: System.Reflection.AssemblyTitleAttribute("MazeProject")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
